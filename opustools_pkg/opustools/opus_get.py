@@ -212,6 +212,7 @@ class OpusGet:
                     row.update({
                         'source': item['src_lang'],
                         'target': item['tgt_lang'],
+                        'preprocessing': 'xml',
                         'alignment_pairs': item.get('alignments', 0),
                         'source_tokens': item.get('src_tokens', 0),
                         'target_tokens': item.get('tgt_tokens', 0),
@@ -227,6 +228,7 @@ class OpusGet:
                 row.update({
                     'source': item['src_lang'],
                     'target': '',
+                    'preprocessing': 'raw',
                     'alignment_pairs': item.get('files', 0),
                     'source_tokens': item.get('src_tokens', 0),
                     'target_tokens': '',
@@ -242,6 +244,7 @@ class OpusGet:
                 row.update({
                     'source': item['tgt_lang'],
                     'target': '',
+                    'preprocessing': 'raw',
                     'alignment_pairs': item.get('files', 0),
                     'source_tokens': item.get('tgt_tokens', 0),
                     'target_tokens': '',

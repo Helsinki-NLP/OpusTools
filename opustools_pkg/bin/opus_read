@@ -24,6 +24,9 @@ parser.add_argument('-p', '--preprocess',
 parser.add_argument('-m', '--maximum', help='Maximum number of alignments '
     '(documents with --doc_level)',
     default=-1, type=int)
+parser.add_argument('--every-n',
+    help='Keep every Nth aligned sentence pair (or document group with --doc_level)',
+    type=int)
 parser.add_argument('-S', '--src_range',
     help='Number of source sentences in alignments (range is '
         'allowed, eg. -S 1-2)',
@@ -142,6 +145,9 @@ parser.add_argument('-v', '--verbose',
 parser.add_argument('--synthetic',
     help='Use the synthetic corpus API when downloading files',
     action='store_true')
+parser.add_argument('--no-range-downloads',
+    help='Download complete language ZIP archives instead of using HTTP ranges',
+    action='store_false', dest='range_downloads', default=True)
 
 args = parser.parse_args()
 OpusRead(**vars(args)).printPairs()

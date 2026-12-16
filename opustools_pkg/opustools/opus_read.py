@@ -50,7 +50,8 @@ class OpusRead:
             src_cld2=None, trg_cld2=None, src_langid=None, trg_langid=None,
             write_ids=None, suppress_prompts=False, download_dir='.',
             preserve_inline_tags=False, n=None, N=None, chunk_size=1000000,
-            doc_level=False, len_name=50, verbose=False, synthetic=False):
+            doc_level=False, len_name=50, verbose=False, synthetic=False,
+            range_downloads=True, every_n=None):
         """Read xces alignment files and xml sentence files and output in
         desired format.
 
@@ -101,8 +102,19 @@ class OpusRead:
         len_name -- Show the first N characters of file names when displaying progress
         verbose -- Print progress messages
         synthetic -- Use the synthetic corpus API when downloading files.
+        range_downloads -- Read selected documents from remote ZIP archives
+            using HTTP range requests when available.
+        every_n -- Keep every Nth aligned sentence pair, or document group
+            with doc_level.
         """
 
+        if every_n is not None and every_n < 1:
+            raise ValueError("every_n must be a positive integer")
+        if every_n is not None and preprocess == 'moses':
+            raise ValueError(
+                "every_n is not supported with Moses preprocessing")
+
+        self.every_n = every_n
         self.doc_level = doc_level
         self.len_name = len_name
 
@@ -203,9 +215,14 @@ class OpusRead:
                 write_mode, self.switch_langs, check_filters, self.check_lang,
                 format_sentences)
 
-        self.of_handler = OpusFileHandler(
-                download_dir, source_zip, target_zip, directory, release,
-                preprocess, self.fromto, suppress_prompts, synthetic)
+        file_handler_args = (
+            download_dir, source_zip, target_zip, directory, release,
+            preprocess, self.fromto, suppress_prompts, synthetic)
+        if range_downloads:
+            self.of_handler = OpusFileHandler(*file_handler_args)
+        else:
+            self.of_handler = OpusFileHandler(
+                *file_handler_args, range_downloads=False)
 
         if preprocess == 'moses':
             if self.doc_level:
@@ -296,10 +313,14 @@ class OpusRead:
         prev_trg_doc_name = None
         src_doc_size = -1
         trg_doc_size = -1
+        sample_count = 0
 
         while True:
+            if self.maximum == 0 or total == self.maximum:
+                break
             link_list, src_set, trg_set, attrs_list, src_doc_name, trg_doc_name, cur_pos = \
-                self.alignmentParser.collect_links(cur_pos, self.chunk_size, self.verbose)
+                self.alignmentParser.collect_links(
+                    cur_pos, self.chunk_size, self.verbose)
 
             if src_doc_name != prev_src_doc_name:
                 src_doc_size = -1
@@ -316,6 +337,29 @@ class OpusRead:
 
             if self.skip_doc(src_doc_name):
                 continue
+
+            if self.every_n is not None:
+                if self.doc_level:
+                    sample_count += 1
+                    if sample_count % self.every_n != 0:
+                        continue
+                else:
+                    selected_links = []
+                    selected_attrs = []
+                    src_set, trg_set = set(), set()
+                    for index, link in enumerate(link_list):
+                        sample_count += 1
+                        if sample_count % self.every_n != 0:
+                            continue
+                        selected_links.append(link)
+                        src_set.update(link[0].split())
+                        trg_set.update(link[1].split())
+                        if attrs_list:
+                            selected_attrs.append(attrs_list[index])
+                    link_list = selected_links
+                    attrs_list = selected_attrs
+                    if not link_list:
+                        continue
 
             if wmode != 'links' or (wmode == 'links' and self.check_lang):
                 try:

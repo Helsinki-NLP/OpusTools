@@ -54,13 +54,16 @@ class BlockParser:
         """
 
         self.document = document
+        self.display_name = getattr(
+            document, 'display_name', getattr(document, 'name', '<stream>'))
         self.data_tag = data_tag
         self.len_name = len_name
         self.block = Block(name='root')
         self.completeBlocks = []
 
         if doc_size == -1:
-            print(f'Measuring file "{document.name[:self.len_name]}" ...', end="\r", file=sys.stderr)
+            print(f'Measuring file "{self.display_name[:self.len_name]}" ...',
+                  end="\r", file=sys.stderr)
             self.document.seek(0, 2)
             self.doc_size = self.document.tell()
             self.document.seek(0)
@@ -96,14 +99,22 @@ class BlockParser:
             self.close_document()
             raise BlockParserError(
                 "Document '{document}' could not be parsed: "
-                "{error}".format(document=self.document.name, error=e.args[0]))
+                "{error}".format(
+                    document=self.display_name, error=e.args[0]))
 
     def close_document(self):
         self.document.close()
 
     def report_progress(self, cur_pos):
-        progress = str(round(cur_pos/self.doc_size*100, 2) if self.doc_size > 0 else 0)
-        print("\x1b[2KParsing file \"{}\" ... {}%".format(self.document.name[:self.len_name], progress), end="\r", file=sys.stderr)
+        name = self.display_name[:self.len_name]
+        if self.doc_size > 0:
+            progress = round(cur_pos/self.doc_size*100, 2)
+            message = f'Parsing file "{name}" ... {progress}%'
+        elif cur_pos == 0:
+            message = f'Parsing stream "{name}" ...'
+        else:
+            message = f'Parsing stream "{name}" ... {cur_pos:,} characters processed'
+        print(f'\x1b[2K{message}', end="\r", file=sys.stderr)
 
     def get_complete_blocks(self, cur_pos, verbose=False):
         """
@@ -114,11 +125,18 @@ class BlockParser:
         verbose -- Print progress messages
         """
 
+        progress_interval = (
+            max(self.doc_size // 100, 10_000)
+            if self.doc_size > 0 else 1_000_000)
+        next_progress = (cur_pos // progress_interval + 1) * progress_interval
+        if verbose and cur_pos == 0:
+            self.report_progress(cur_pos)
+
         for line in self.document:
-            if verbose:
-                if cur_pos%10000 == 0 or cur_pos == self.doc_size:
-                    self.report_progress(cur_pos)
             cur_pos += len(line)
+            if verbose and cur_pos >= next_progress:
+                self.report_progress(cur_pos)
+                next_progress = (cur_pos // progress_interval + 1) * progress_interval
             self.parse_line(line)
             if len(self.completeBlocks) > 0:
                 ret_blocks = self.completeBlocks

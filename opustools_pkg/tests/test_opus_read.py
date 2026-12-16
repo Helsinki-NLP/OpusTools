@@ -451,6 +451,27 @@ class TestOpusRead(unittest.TestCase):
                 '(trg)="s57.1">Så kan vi hålla samman Sverige .\n'
                 '================================\n')
 
+    def test_every_nth_alignment(self):
+        same_line = os.path.join(self.tempdir1, 'test_files', 'sameline')
+        with open(same_line, 'w') as f:
+            f.write(
+                '<?xml version="1.0" encoding="utf-8"?>\n'
+                '<cesAlign version="1.0">\n'
+                ' <linkGrp targType="s" toDoc="sv/1988.xml.gz" fromDoc="en/1988.xml.gz">\n'
+                '  <link xtargets="s72.1;s72.1" />\n'
+                ' </linkGrp>\n'
+                ' <linkGrp targType="s" toDoc="sv/1996.xml.gz" fromDoc="en/1996.xml.gz">\n'
+                '  <link xtargets="s60.1;s57.1" />\n'
+                ' </linkGrp>\n'
+                '</cesAlign>\n')
+
+        output = pairPrinterToVariable(
+            directory='RF', source='en', target='sv', maximum=1,
+            every_n=2, root_directory=self.root_directory,
+            alignment_file=same_line)
+        self.assertIn('(src)="s60.1"', output)
+        self.assertNotIn('(src)="s72.1"', output)
+
     def test_normal_xml_write_verbose(self):
         with mock.patch('sys.stderr', new=io.StringIO()) as output:
             OpusRead(directory='RF', source='en', target='sv',
@@ -1686,7 +1707,8 @@ class TestOpusRead(unittest.TestCase):
         mocked_input.side_effect = ['y', 'n']
         pairPrinterToVariable(directory='RF', source='en', target='sv', maximum=1,
                               alignment_file=os.path.join(self.tempdir1, 'unfound.xml.gz'),
-                              download_dir=self.tempdir1, root_directory=self.root_directory)
+                              download_dir=self.tempdir1, root_directory=self.root_directory,
+                              range_downloads=False)
         os.remove(os.path.join(self.tempdir1, 'RF_latest_xml_en-sv.xml.gz'))
         os.remove(os.path.join(self.tempdir1, 'RF_latest_xml_en.zip'))
         os.remove(os.path.join(self.tempdir1, 'RF_latest_xml_sv.zip'))
@@ -1694,13 +1716,14 @@ class TestOpusRead(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             pairPrinterToVariable(directory='RF', source='en', target='sv',
                                   maximum=1,
-                                  alignment_file=os.path.join(self.tempdir1, 'unfound.xml.gz'))
+                                  alignment_file=os.path.join(self.tempdir1, 'unfound.xml.gz'),
+                                  range_downloads=False)
 
     def test_alignment_file_not_found_no_prompt(self):
         opr = OpusRead(directory='RF', source='en', target='sv', maximum=1,
                        alignment_file=os.path.join(self.tempdir1, 'unfound.xml.gz'),
                        suppress_prompts=True, download_dir=self.tempdir1,
-                       root_directory=self.root_directory)
+                       root_directory=self.root_directory, range_downloads=False)
         opr.printPairs()
         self.assertTrue(os.path.isfile(os.path.join(self.tempdir1,
                                                     'RF_latest_xml_en-sv.xml.gz')))
@@ -1836,7 +1859,8 @@ class TestOpusRead(unittest.TestCase):
         with mock.patch('sys.stdout', new=io.StringIO()) as output:
             OpusRead(directory='RF', source='fr', target='sv',
                      maximum=1, download_dir=self.tempdir1, suppress_prompts=True,
-                     root_directory=self.root_directory).printPairs()
+                     root_directory=self.root_directory,
+                     range_downloads=False).printPairs()
             var = output.getvalue()
             self.assertIn(
                 '(src)="s1.1">Declaration de Politique Générale du '
@@ -2351,6 +2375,13 @@ class TestOpusRead(unittest.TestCase):
             root_directory=self.root_directory, doc_level=True,
             maximum=1).yieldPairs())
         self.assertEqual(pairs, self.doc_level_docs()[:1])
+
+    def test_yield_pairs_doc_level_every_n(self):
+        pairs = list(OpusRead(
+            directory='TEST', source='en', target='fr', suppress_prompts=True,
+            root_directory=self.root_directory, doc_level=True,
+            maximum=1, every_n=2).yieldPairs())
+        self.assertEqual(pairs, self.doc_level_docs()[1:2])
 
     def test_moses_doc_level_maximum(self):
         result = self.moses_doc_level_result()

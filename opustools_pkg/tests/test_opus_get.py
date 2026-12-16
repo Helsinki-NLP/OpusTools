@@ -264,6 +264,8 @@ class TestOpusGet(unittest.TestCase):
              os.path.join(self.tempdir, 'Europarl_latest_xml_mk.zip')])
         self.assertEqual(corpora[0]['id'], 716)
         self.assertEqual(corpora[0]['version'], 'v8syn')
+        self.assertEqual(
+            [c['preprocessing'] for c in corpora], ['xml', 'raw', 'raw'])
         self.assertEqual(corpora[0]['alignment_pairs'], 120)
         self.assertEqual([c['size'] for c in corpora], [110, 210, 310])
         self.assertEqual(corpora[1]['target_tokens'], '')

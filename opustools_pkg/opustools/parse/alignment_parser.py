@@ -65,12 +65,14 @@ class AlignmentParser:
         """Parse xces alignment files and output sentence ids."""
 
         self.alignment_file = alignment_file
-
-        self.alignment_file.seek(0, 2)
-        self.af_size = self.alignment_file.tell()
-        self.alignment_file.seek(0)
-
-        self.bp = BlockParser(alignment_file, len_name=len_name)
+        if getattr(alignment_file, 'seekable', lambda: True)():
+            self.alignment_file.seek(0, 2)
+            self.af_size = self.alignment_file.tell()
+            self.alignment_file.seek(0)
+            self.bp = BlockParser(alignment_file, len_name=len_name)
+        else:
+            self.af_size = None
+            self.bp = BlockParser(alignment_file, doc_size=0, len_name=len_name)
         self.filters = []
 
         src_range, trg_range = src_trg_range

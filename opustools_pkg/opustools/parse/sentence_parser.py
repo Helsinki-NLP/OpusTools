@@ -242,7 +242,9 @@ class SentenceParser:
 
     def store_sentences(self, id_set, doc_size, verbose=False):
         """Read document and store sentences in a dictionary."""
-        bp = BlockParser(self.document, data_tag=self.data_tag, doc_size=doc_size, len_name=self.len_name)
+        bp = BlockParser(
+            self.document, data_tag=self.data_tag, doc_size=doc_size,
+            len_name=self.len_name)
         sentence = []
         sid = None
 

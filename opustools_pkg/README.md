@@ -34,7 +34,7 @@ usage: opus_read [-h] -d corpus_name -s langid -t langid [-r version]
                  [--src_langid lang_id score] [--trg_langid lang_id score]
                  [-id file_name] [-q] [-dl DOWNLOAD_DIR] [-pi] [-n regex]
                   [-N regex] [-cs CHUNK_SIZE] [--doc_level] [--len_name N] [-v]
-                  [--synthetic]
+                  [--synthetic] [--every-n N] [--no-range-downloads]
 ```
 
 
@@ -54,6 +54,8 @@ arguments:
                     Preprocess-type (raw, xml or parsed, default=xml)
 -m MAXIMUM, --maximum MAXIMUM   Maximum number of alignments (documents with
                                 --doc_level)
+--every-n N        Keep every Nth aligned sentence pair (or document group with
+                    --doc_level)
 -S SRC_RANGE, --src_range SRC_RANGE
                     Number of source sentences in alignments (range is
                     allowed, eg. -S 1-2)
@@ -124,11 +126,16 @@ arguments:
 --len_name N        Show the first N charaters of file names when displaying progress. -1 to show full names (default=50)
 -v, --verbose       Print progress messages
 --synthetic         Use the synthetic corpus API when downloading files
+--no-range-downloads
+                    Download complete language ZIP archives instead of using
+                    HTTP ranges
 ```
 
 ### Description
 
 `opus_read` is a script to read sentence alignments stored in XCES align format and print the aligned sentences to STDOUT. It requires monolingual alignments of sentences in linked XML files. Linked XML files are specified in the "toDoc" and "fromDoc" attributes (see below).
+
+For OPUS and synthetic API resources, `opus_read` streams the pair alignment file and uses HTTP range requests to read only needed members from remote language ZIP archives when the server supports them. It falls back to downloading complete archives if ranges are unavailable. The ZIP central directory must still be read to locate members and can itself be large. Use `--no-range-downloads` to force full downloads. `--maximum` limits aligned pairs, or document groups with `--doc_level`. `--every-n N` keeps every Nth aligned pair; with `--doc_level`, it keeps every Nth document group and outputs the full documents. Every-N sampling scans the alignment stream but only fetches the sentence documents needed for selected pairs.
 
 Use `--synthetic` to download and read a corpus from the synthetic corpus API, for example:
 
